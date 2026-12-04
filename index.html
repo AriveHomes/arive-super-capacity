@@ -384,8 +384,8 @@ function haversine(a,b) {
   return 2*R*Math.asin(Math.sqrt(h));
 }
 
-function statsFor(active) {
-  const stats = {};
+function statsFor(active, roster = []) {
+  const stats = Object.fromEntries(roster.map(name => [name, {communities:0,homes:0,townhomes:0,upcoming:0,current:0,total:0}]));
   active.forEach(loc => {
     const s = loc.super || "Unassigned";
     if (!stats[s]) stats[s] = {communities:0,homes:0,townhomes:0,upcoming:0,current:0,total:0};
@@ -415,7 +415,7 @@ function renderAll() {
 }
 
 function renderTables(active, future, potential) {
-  const allStats = statsFor(activeData), stats = statsFor(active);
+  const allStats = statsFor(activeData, superintendentNames()), stats = statsFor(active);
   const total = Object.values(stats).reduce((s,v)=>s+v.total,0), current = Object.values(stats).reduce((s,v)=>s+v.current,0), digs = Object.values(stats).reduce((s,v)=>s+v.upcoming,0);
   document.getElementById("currentWU").textContent = current.toFixed(1);
   document.getElementById("upcomingDigs").textContent = digs.toFixed(0);
@@ -457,7 +457,7 @@ function renderAlerts(stats) {
     const finalHigh = lastVals.slice().sort((a,b) => b[1] - a[1])[0];
 
     if (finalHigh) {
-      alerts.push({type:"warning", text:`📈 By ${rowLabel(last)}, ${finalHigh[0]} is projected highest at ${finalHigh[1].toFixed(0)}.`});
+      alerts.push({type:"warning", text:`📈 By ${rowLabel(last)}, ${finalHigh[0]} is projected highest at ${finalHigh[1].toLocaleString("en-US")}.`});
     }
   }
 
@@ -536,7 +536,7 @@ function renderForecast(stats) {
       const cells = supers.map(s => {
         const total = forecastSuperValue(row, s);
         const st = workloadStatus(total);
-        return `<td><span class="heat ${st}">${total.toFixed(0)}</span></td>`;
+        return `<td><span class="heat ${st}">${total.toLocaleString("en-US")}</span></td>`;
       }).join("");
       return `<tr><td>${label}</td>${cells}</tr>`;
     }).join("");
@@ -572,7 +572,7 @@ function populateSimulator() {
     </label>`;
   }).join("");
 
-  const supers = Array.from(new Set(activeData.map(x => x.super))).sort();
+  const supers = superintendentNames();
   superSelect.innerHTML = supers.map(s => `<option value="${s}">${s}</option>`).join("");
   superSelect.onchange = renderSimulator;
   renderSimulator();
@@ -655,9 +655,13 @@ function renderSimulator() {
 }
 
 
+function superintendentNames() {
+  return [...new Set([...forecastSupers(), ...activeData.map(location => location.super)])].sort();
+}
+
 function populateFilters() {
   const select = document.getElementById("superFilter");
-  const supers = Array.from(new Set(activeData.map(x=>x.super))).sort();
+  const supers = superintendentNames();
   select.innerHTML = `<option value="All">All Superintendents</option>` + supers.map(s => `<option value="${s}">${s}</option>`).join("");
 }
 
