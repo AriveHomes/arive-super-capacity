@@ -36,11 +36,6 @@
     select,input[type="checkbox"] { accent-color:#2563eb; }
     select { width:100%; border:1px solid var(--border); border-radius:8px; padding:8px; background:#fff; font-size:13px; }
     .toggle-row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:13px; margin-top:8px; }
-    .alert-list { display:grid; gap:8px; margin-bottom:16px; }
-    .alert-item { border-radius:10px; padding:10px 11px; font-size:13px; border:1px solid var(--border); background:#f8fafc; }
-    .alert-item.warning { background:#fff7ed; border-color:#fed7aa; color:#7c2d12; }
-    .alert-item.danger { background:#fef2f2; border-color:#fecaca; color:#7f1d1d; }
-    .alert-item.good { background:#f0fdf4; border-color:#bbf7d0; color:#14532d; }
     .sim-result { border:1px solid var(--border); background:#f8fafc; border-radius:12px; padding:10px; margin-bottom:16px; font-size:13px; }
     .community-picker { display:grid; gap:6px; max-height:220px; overflow:auto; background:#fff; border:1px solid var(--border); border-radius:10px; padding:8px; }
     .community-check { display:flex; align-items:center; gap:7px; font-size:13px; padding:4px 2px; border-bottom:1px solid #f1f5f9; }
@@ -99,7 +94,6 @@
       <div class="section-title">Capacity Summary</div><div id="status" class="notice">Loading live data from Google Sheets...</div>
       <div class="summary-grid"><div class="summary-card"><div class="label">Current WU</div><div class="value" id="currentWU">—</div></div><div class="summary-card"><div class="label">Upcoming Digs</div><div class="value" id="upcomingDigs">—</div></div><div class="summary-card"><div class="label">Total WU</div><div class="value" id="totalWU">—</div></div></div>
       <div class="section-title">Superintendent Cards <span class="small">0–14 light • 15–22 balanced • 23+ heavy</span></div><div class="super-cards" id="superCards"></div>
-      <div class="section-title">Executive Notes <span class="small">Top items only</span></div><div class="alert-list" id="alertList"></div>
       <div class="section-title presentation-hide">What If Simulator <span class="small">Preview only — does not change the Google Sheet</span></div>
       <div class="sim-grid presentation-hide">
         <div class="filter-box">
@@ -421,48 +415,7 @@ function renderTables(active, future, potential) {
   document.getElementById("currentWU").textContent = current.toFixed(1);
   document.getElementById("upcomingDigs").textContent = digs.toFixed(0);
   document.getElementById("totalWU").textContent = total.toFixed(1);
-  renderAlerts(allStats); renderForecast(allStats); renderSuperCards(allStats); renderSpreadRows(allStats); renderSimulator();
-}
-
-function renderAlerts(stats) {
-  const entries = Object.entries(stats);
-  const alerts = [];
-
-  if (!entries.length) {
-    document.getElementById("alertList").innerHTML = '<div class="alert-item">No active data loaded yet.</div>';
-    return;
-  }
-
-  const heaviest = entries.slice().sort((a,b)=>b[1].total-a[1].total)[0];
-  const lightest = entries.slice().sort((a,b)=>a[1].total-b[1].total)[0];
-  const mostUpcoming = entries.slice().sort((a,b)=>b[1].upcoming-a[1].upcoming)[0];
-
-  if (heaviest && heaviest[1].total > THRESHOLDS.balancedMax) {
-    alerts.push({type:"danger", text:`⚠️ ${heaviest[0]} is currently heaviest at ${heaviest[1].total.toFixed(1)} WU.`});
-  } else if (heaviest) {
-    alerts.push({type:"good", text:`✅ Current loads are mostly balanced. Highest is ${heaviest[0]} at ${heaviest[1].total.toFixed(1)} WU.`});
-  }
-
-  if (lightest) {
-    alerts.push({type:"good", text:`✅ ${lightest[0]} has the most available capacity at ${lightest[1].total.toFixed(1)} WU.`});
-  }
-
-  if (mostUpcoming && mostUpcoming[1].upcoming >= 8) {
-    alerts.push({type:"warning", text:`📅 ${mostUpcoming[0]} has the most upcoming digs at ${mostUpcoming[1].upcoming.toFixed(0)}.`});
-  }
-
-  if (workloadForecastData && workloadForecastData.length) {
-    const supers = forecastSupers();
-    const last = workloadForecastData[workloadForecastData.length - 1];
-    const lastVals = supers.map(s => [s, forecastSuperValue(last, s)]);
-    const finalHigh = lastVals.slice().sort((a,b) => b[1] - a[1])[0];
-
-    if (finalHigh) {
-      alerts.push({type:"warning", text:`📈 By ${rowLabel(last)}, ${finalHigh[0]} is projected highest at ${finalHigh[1].toLocaleString("en-US")}.`});
-    }
-  }
-
-  document.getElementById("alertList").innerHTML = alerts.slice(0,4).map(a => `<div class="alert-item ${a.type}">${a.text}</div>`).join("");
+  renderForecast(allStats); renderSuperCards(allStats); renderSpreadRows(allStats); renderSimulator();
 }
 
 function renderSuperCards(stats) {
