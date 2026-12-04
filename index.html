@@ -276,7 +276,9 @@ function val(row, names) {
 }
 
 function parseCoord(value) {
-  const n = Number(String(value ?? "").trim().replace(/,$/, ""));
+  const raw = String(value ?? "").trim().replace(/,$/, "").trim();
+  if (!raw) return NaN;
+  const n = Number(raw);
   return Number.isFinite(n) ? n : NaN;
 }
 
@@ -300,14 +302,14 @@ function normalizeSuper(s) {
 
 function activeFromRow(row) {
   const ll = parseLatLng(row);
-  if (!ll) return null;
   const subdivision = String(val(row, ["Subdivision","Community","Name"])).trim();
   if (!subdivision) return null;
   const homes = num(val(row, ["Homes","Home Count","Current Homes"]));
   const townhomes = num(val(row, ["Townhomes","Townhomes?","Townhome","TH"]));
   const upcoming = num(val(row, ["Upcoming Digs","Upcoming","Digs"]));
+  if (homes + townhomes + upcoming <= 0) return null;
   const current = homes + townhomes * 0.5;
-  return { subdivision, address:String(val(row, ["Address","Location"])).trim(), super:normalizeSuper(String(val(row, ["Superintendent","Super"])).trim() || "Unassigned"), homes, townhomes, upcoming, current_weighted:current, total_weighted:current+upcoming, raw:row, ...ll };
+  return { subdivision, address:String(val(row, ["Address","Location"])).trim(), super:normalizeSuper(String(val(row, ["Superintendent","Super"])).trim() || "Unassigned"), homes, townhomes, upcoming, current_weighted:current, total_weighted:current+upcoming, raw:row, mapped:!!ll, ...(ll || {}) };
 }
 
 function futureFromRow(row, type) {
@@ -345,6 +347,7 @@ function hover(layer, item, type) {
 function clearMap() { Object.values(baseGroups).forEach(g => g.clearLayers()); }
 
 function addActive(loc) {
+  if (!loc.mapped) return;
   const color = superColors[loc.super] || superColors.Unassigned;
   const radius = Math.max(6, Math.min(28, 5 + loc.total_weighted * .85));
   const popup = `<b>${loc.subdivision}</b><br>${loc.address || ""}<br><br><b>Super:</b> ${loc.super}<br><b>Homes:</b> ${loc.homes}<br><b>Townhomes:</b> ${loc.townhomes}<br><b>Upcoming digs:</b> ${loc.upcoming}<br><b>Current weighted:</b> ${loc.current_weighted.toFixed(1)}<br><b>Total weighted:</b> ${loc.total_weighted.toFixed(1)}<br><b>Status:</b> ${statusLabel(loc.total_weighted)}`;
@@ -392,8 +395,8 @@ function statsFor(active) {
 }
 
 function spreadForSuper(superName) {
-  const pts = activeData.filter(a => a.super === superName);
-  if (pts.length <= 1) return {maxMiles:0, avgFromCenter:0, communities:pts.length, read:"Single location"};
+  const pts = activeData.filter(a => a.super === superName && a.mapped);
+  if (pts.length <= 1) return {maxMiles:0, avgFromCenter:0, communities:pts.length, read:pts.length ? "Single mapped location" : "Location not mapped"};
   let maxMiles = 0;
   for (let i=0; i<pts.length; i++) for (let j=i+1; j<pts.length; j++) maxMiles = Math.max(maxMiles, haversine(pts[i], pts[j]));
   const center = { lat:pts.reduce((s,p)=>s+p.lat,0)/pts.length, lng:pts.reduce((s,p)=>s+p.lng,0)/pts.length };
@@ -482,7 +485,7 @@ function renderCommunityRows(active) {
 function renderOpportunityRows(future,potential,stats) {
   const centroids = {};
   Object.keys(stats).forEach(s => {
-    const pts = activeData.filter(a => a.super === s);
+    const pts = activeData.filter(a => a.super === s && a.mapped);
     if (pts.length) centroids[s] = { lat:pts.reduce((sum,p)=>sum+p.lat,0)/pts.length, lng:pts.reduce((sum,p)=>sum+p.lng,0)/pts.length };
   });
   const capacityFit = Object.entries(stats).sort((a,b)=>a[1].total-b[1].total)[0]?.[0] || "";
@@ -712,7 +715,8 @@ async function init() {
     populateFilters(); populateSimulator(); renderAll();
     const now = new Date();
     document.getElementById("lastUpdated").textContent = "Loaded " + now.toLocaleString();
-    setStatus(`Live data loaded: ${activeData.length} active, ${futureData.length} future, ${potentialData.length} potential, ${workloadForecastData.length} forecast rows. Refresh after editing Google Sheets.`, "ok");
+    const unmapped = activeData.filter(a => !a.mapped).length;
+    setStatus(`Live data loaded: ${activeData.length} active, ${futureData.length} future, ${potentialData.length} potential, ${workloadForecastData.length} forecast rows.${unmapped ? ` ${unmapped} active communities are included in workload totals but not mapped (coordinates unavailable).` : ""} Refresh after editing Google Sheets.`, "ok");
   } catch (err) {
     console.error(err);
     setStatus(`<b>Dashboard error:</b><br>${err.message}`, "error");
