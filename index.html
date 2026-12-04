@@ -135,6 +135,7 @@ const TAB_ACTIVE = "Active Communities";
 const TAB_FUTURE = "Future Communities";
 const TAB_POTENTIAL = "Potential Projects";
 const TAB_WORKLOAD = "Workload Forecast";
+const HIDDEN_SUPERINTENDENTS = new Set(["manuel"]);
 const THRESHOLDS = { lightMax:14, balancedMax:22 };
 const superColors = {"Burke":"#1f77b4","Manuel":"#ff7f0e","Greg":"#2ca02c","Deryck":"#d62728","Unassigned":"#7f7f7f"};
 
@@ -509,7 +510,7 @@ function forecastSupers() {
     const keys = Object.keys(first);
     const dynamic = keys.filter(k => {
       const nk = norm(k);
-      return nk && nk !== "month" && nk !== "super" && nk !== "superintendent" && !nk.startsWith("column");
+      return nk && !HIDDEN_SUPERINTENDENTS.has(nk) && nk !== "month" && nk !== "super" && nk !== "superintendent" && !nk.startsWith("column");
     });
     if (dynamic.length) return dynamic;
   }
@@ -712,7 +713,7 @@ async function init() {
       console.warn("Workload Forecast could not load", err);
       return [];
     });
-    activeData = activeRows.map(activeFromRow).filter(x => x);
+    activeData = activeRows.map(activeFromRow).filter(location => location && !HIDDEN_SUPERINTENDENTS.has(norm(location.super)));
     futureData = futureRows.map(r => futureFromRow(r,"Future")).filter(x => x);
     potentialData = potentialRows.map(r => futureFromRow(r,"Potential")).filter(x => x);
     if (!activeData.length) throw new Error("Active Communities loaded, but no active rows were usable.");
